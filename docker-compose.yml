@@ -1,0 +1,14 @@
+services:
+  bowling-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - VITE_GAS_API_URL=${VITE_GAS_API_URL}
+    container_name: bowling_registration_app
+    restart: always
+    ports:
+      # Map host port 8085 to container port 80
+      - "8085:80"
+    env_file:
+      - .env
