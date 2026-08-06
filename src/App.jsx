@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { UserPlus, Upload, ShieldCheck, CheckCircle, AlertCircle, QrCode } from 'lucide-react';
-import { HeaderBanner } from './HeaderBanner'; // or keep in same file
+import { UserPlus, Upload, CheckCircle, AlertCircle } from 'lucide-react';
+import { HeaderBanner } from './HeaderBanner';
 
 const GAS_API_URL = import.meta.env.VITE_GAS_API_URL;
 
 export default function App() {
   const [page, setPage] = useState('home'); // 'home', 'register', 'upload'
-  
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
-      {/* Header */}
       {/* Banner Header */}
       <HeaderBanner />
 
@@ -34,7 +33,7 @@ function HomeScreen({ setPage }) {
     <div className="w-full space-y-4 text-center">
       <div className="bg-white p-6 rounded-2xl shadow-lg border border-slate-100">
         <h2 className="text-xl font-bold mb-6 text-slate-700">Sila Pilih Menu</h2>
-        
+
         <div className="grid gap-4">
           <button
             onClick={() => setPage('register')}
@@ -65,7 +64,8 @@ function RegisterForm({ setPage }) {
     email: '',
     no_tel: '',
     jawatan: '',
-    kumpulanMode: 'NEW', // 'NEW', 'EXISTING', 'NONE'
+    kategori: 'BERKUMPULAN', // 'BERKUMPULAN' or 'INDIVIDU'
+    kumpulanMode: 'NEW',     // 'NEW', 'EXISTING', 'NONE'
     kumpulanName: '',
     receipt_base64: '',
     receipt_name: ''
@@ -78,7 +78,6 @@ function RegisterForm({ setPage }) {
   const [captchaInput, setCaptchaInput] = useState('');
   const [msg, setMsg] = useState(null);
 
-  // Jana Captcha & ambil kumpulan wujud
   useEffect(() => {
     generateCaptcha();
     fetchExistingGroups();
@@ -98,11 +97,10 @@ function RegisterForm({ setPage }) {
       const data = await res.json();
       if (data.groups) setExistingGroups(data.groups);
     } catch (e) {
-      console.error(e);
+      console.error("Gagal mengambil senarai kumpulan:", e);
     }
   };
 
-  // Semak IC secara automatik selepas taip 12 digit
   const handleICBlur = async () => {
     if (!formData.no_ic) return;
     try {
@@ -117,7 +115,7 @@ function RegisterForm({ setPage }) {
         setIcError('');
       }
     } catch (e) {
-      console.error(e);
+      console.error("Gagal menyemak No. IC:", e);
     }
   };
 
@@ -138,9 +136,15 @@ function RegisterForm({ setPage }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (icError) return alert("No. IC sudah berdaftar!");
+    if (icError) return alert("No. IC telah berdaftar!");
 
-    // Verification Captcha
+    // Validate Kumpulan selection when Berkumpulan is active
+    if (formData.kategori === 'BERKUMPULAN') {
+      if ((formData.kumpulanMode === 'NEW' || formData.kumpulanMode === 'EXISTING') && !formData.kumpulanName.trim()) {
+        return alert("Sila masukkan atau pilih Nama Kumpulan!");
+      }
+    }
+
     if (parseInt(captchaInput) !== captchaNum.a + captchaNum.b) {
       alert("Soalan keselamatan (Captcha) salah!");
       generateCaptcha();
@@ -149,9 +153,14 @@ function RegisterForm({ setPage }) {
 
     setLoading(true);
 
-    let finalKumpulan = "RANDOM";
-    if (formData.kumpulanMode === 'NEW') finalKumpulan = formData.kumpulanName;
-    if (formData.kumpulanMode === 'EXISTING') finalKumpulan = formData.kumpulanName;
+    let finalKumpulan = "INDIVIDU";
+    if (formData.kategori === 'BERKUMPULAN') {
+      if (formData.kumpulanMode === 'NEW' || formData.kumpulanMode === 'EXISTING') {
+        finalKumpulan = formData.kumpulanName.trim();
+      } else {
+        finalKumpulan = "RANDOM";
+      }
+    }
 
     const payload = {
       action: 'register',
@@ -160,6 +169,7 @@ function RegisterForm({ setPage }) {
       email: formData.email,
       no_tel: formData.no_tel,
       jawatan: formData.jawatan,
+      kategori: formData.kategori,
       kumpulan: finalKumpulan,
       receipt_base64: formData.receipt_base64,
       receipt_name: formData.receipt_name
@@ -273,50 +283,88 @@ function RegisterForm({ setPage }) {
           />
         </div>
 
-        {/* KUMPULAN */}
+        {/* KATEGORI PENYERTAAN */}
         <div>
-          <label className="block text-xs font-bold text-slate-600 uppercase mb-1">KUMPULAN *</label>
-          <div className="space-y-2">
-            <select
-              className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white"
-              value={formData.kumpulanMode}
-              onChange={(e) => setFormData({ ...formData, kumpulanMode: e.target.value, kumpulanName: '' })}
+          <label className="block text-xs font-bold text-slate-600 uppercase mb-2">
+            KATEGORI PENYERTAAN *
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setFormData({ ...formData, kategori: 'BERKUMPULAN' })}
+              className={`p-3 rounded-xl border text-xs font-bold transition-all ${
+                formData.kategori === 'BERKUMPULAN'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
+              }`}
             >
-              <option value="NEW">Cipta Kumpulan Baharu</option>
-              <option value="EXISTING">Sertai Kumpulan Sedia Ada (Max 3 Orang)</option>
-              <option value="NONE">Tiada Kumpulan (Agihan Rawak)</option>
-            </select>
-
-            {formData.kumpulanMode === 'NEW' && (
-              <input
-                type="text"
-                required
-                placeholder="Masukkan Nama Kumpulan Baharu"
-                className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm"
-                value={formData.kumpulanName}
-                onChange={(e) => setFormData({ ...formData, kumpulanName: e.target.value })}
-              />
-            )}
-
-            {formData.kumpulanMode === 'EXISTING' && (
-              <select
-                required
-                className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white"
-                value={formData.kumpulanName}
-                onChange={(e) => setFormData({ ...formData, kumpulanName: e.target.value })}
-              >
-                <option value="">-- Pilih Kumpulan --</option>
-                {existingGroups.map((grp) => (
-                  <option key={grp} value={grp}>{grp}</option>
-                ))}
-              </select>
-            )}
+              BERKUMPULAN (3 Orang)
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormData({ ...formData, kategori: 'INDIVIDU' })}
+              className={`p-3 rounded-xl border text-xs font-bold transition-all ${
+                formData.kategori === 'INDIVIDU'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
+              }`}
+            >
+              INDIVIDU
+            </button>
           </div>
         </div>
 
+        {/* CONDITIONAL KUMPULAN SECTION */}
+        {formData.kategori === 'BERKUMPULAN' ? (
+          <div>
+            <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+              PILIHAN KUMPULAN *
+            </label>
+            <div className="space-y-2">
+              <select
+                className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white"
+                value={formData.kumpulanMode}
+                onChange={(e) => setFormData({ ...formData, kumpulanMode: e.target.value, kumpulanName: '' })}
+              >
+                <option value="NEW">Cipta Kumpulan Baharu</option>
+                <option value="EXISTING">Sertai Kumpulan Sedia Ada (Max 3 Orang)</option>
+                <option value="NONE">Tiada Kumpulan (Agihan Rawak oleh Urusetia)</option>
+              </select>
+
+              {formData.kumpulanMode === 'NEW' && (
+                <input
+                  type="text"
+                  required
+                  placeholder="Masukkan Nama Kumpulan Baharu"
+                  className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                  value={formData.kumpulanName}
+                  onChange={(e) => setFormData({ ...formData, kumpulanName: e.target.value })}
+                />
+              )}
+
+              {formData.kumpulanMode === 'EXISTING' && (
+                <select
+                  required
+                  className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white"
+                  value={formData.kumpulanName}
+                  onChange={(e) => setFormData({ ...formData, kumpulanName: e.target.value })}
+                >
+                  <option value="">-- Pilih Kumpulan Sedia Ada --</option>
+                  {existingGroups.map((grp) => (
+                    <option key={grp} value={grp}>{grp}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs text-blue-700">
+            ℹ️ Anda mendaftar di bawah kategori <strong>Individu</strong>. Anda tidak perlu memilih nama kumpulan.
+          </div>
+        )}
+
         {/* RESIT (OPTIONAL ON FORM SUBMIT) */}
         <div>
-          {/* QR Code Display above optional upload */}
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 mb-3 text-center flex flex-col items-center">
             <p className="text-xs font-semibold text-slate-600 mb-2">
               Sila imbas QR di bawah untuk membuat bayaran:
@@ -324,7 +372,7 @@ function RegisterForm({ setPage }) {
             <img 
               src="/QR_MAI.jpeg" 
               alt="QR Code Bayaran" 
-              className="w-120 h-120 object-contain rounded-md shadow-inner mb-1"
+              className="w-48 h-48 object-contain rounded-md shadow-inner mb-1"
             />
           </div>
           <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
@@ -381,6 +429,27 @@ function UploadReceiptScreen({ setPage }) {
   const [fileData, setFileData] = useState({ base64: '', name: '' });
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
+  const [redirectCountdown, setRedirectCountdown] = useState(null);
+
+  // Auto-redirect to home 3 seconds after successful upload
+  useEffect(() => {
+    if (statusMsg?.type === 'success') {
+      setRedirectCountdown(3);
+
+      const timer = setInterval(() => {
+        setRedirectCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            setPage('home');
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+      return () => clearInterval(timer);
+    }
+  }, [statusMsg, setPage]);
 
   const handleFile = (e) => {
     const file = e.target.files[0];
@@ -398,6 +467,8 @@ function UploadReceiptScreen({ setPage }) {
     if (!fileData.base64) return alert("Sila pilih fail resit!");
 
     setLoading(true);
+    setStatusMsg(null);
+
     try {
       const res = await fetch(GAS_API_URL, {
         method: 'POST',
@@ -433,7 +504,7 @@ function UploadReceiptScreen({ setPage }) {
         <img 
           src="/QR_MAI.jpeg" 
           alt="QR Code DuitNow / Bayaran" 
-          className="w-180 h-180 object-contain rounded-lg shadow-sm mb-2"
+          className="w-48 h-48 object-contain rounded-lg shadow-sm mb-2"
         />
         <p className="text-xs font-bold text-slate-600">Scan QR DuitNow Untuk Bayaran</p>
       </div>
@@ -448,6 +519,7 @@ function UploadReceiptScreen({ setPage }) {
             className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"
             value={noIC}
             onChange={(e) => setNoIC(e.target.value)}
+            disabled={statusMsg?.type === 'success'}
           />
         </div>
 
@@ -459,20 +531,32 @@ function UploadReceiptScreen({ setPage }) {
             accept="image/*,application/pdf"
             className="w-full p-2 border rounded-xl text-xs"
             onChange={handleFile}
+            disabled={statusMsg?.type === 'success'}
           />
         </div>
 
         {statusMsg && (
-          <div className={`p-3 rounded-xl text-xs flex items-center gap-2 ${statusMsg.type === 'success' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
-            <AlertCircle size={16} />
-            {statusMsg.text}
+          <div className={`p-3 rounded-xl text-xs flex flex-col gap-1 ${
+            statusMsg.type === 'success' 
+              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' 
+              : 'bg-red-100 text-red-800 border border-red-200'
+          }`}>
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertCircle size={16} />
+              {statusMsg.text}
+            </div>
+            {redirectCountdown !== null && (
+              <p className="text-[11px] text-emerald-700 font-medium mt-1">
+                Akan kembali ke Halaman Utama dalam <strong>{redirectCountdown}</strong> saat...
+              </p>
+            )}
           </div>
         )}
 
         <button
           type="submit"
-          disabled={loading}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-md transition-all"
+          disabled={loading || statusMsg?.type === 'success'}
+          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold py-4 rounded-xl shadow-md transition-all"
         >
           {loading ? "Memuat Naik..." : "HANTAR RESIT"}
         </button>
